@@ -2429,3 +2429,239 @@ Arquivo de origem: `logs/zikuanqi-scheduler-synthetic.log`
 length 4 metadata 4 program [["*",0,0,2],["*",0,1,3],["+",0,1,0],["+",2,3,2]]
 verify_build True
 ```
+
+---
+
+# Adendo — puzzles oficiais, baseline reproduzível e arquivos brutos
+
+## Puzzles oficiais: não disponíveis nesta auditoria
+
+Não foi encontrado `puzzles.csv` nem `practice_puzzles.csv` no workspace auditável. Os endpoints Kaggle de listagem e download de `puzzles.csv`, `practice_puzzles.csv` e `sample_submission.csv` retornaram HTTP 401. A URL ZIP testada inicialmente retornou 404. O validador completo Zikuanqi confirma a ausência local de `data/puzzles.csv` e parou antes do replay. Os códigos HTTP e a exceção estão incluídos acima nos logs preservados.
+
+Por isso, **este documento não contém puzzles oficiais nem afirma resultados reproduzidos sobre eles**. Para completar essa parte, é necessário fornecer o CSV oficial obtido com acesso autorizado. O baseline abaixo é sintético e está identificado como tal.
+
+## Baseline sintético exato
+
+ID `toy_rederive`; starts `[2,3]`; targets `[6,12]`; limite de valor `1000`; limite de registradores `48`. Os registros iniciais são `r0=2` e `r1=3`.
+
+Programa baseline de três instruções, no formato `[op, reg_a, reg_b, reg_destino]`:
+
+```json
+[["+",0,0,2],["+",2,0,3],["*",2,1,4]]
+```
+
+Ele calcula `r2=4`, `r3=6` e `r4=12`. Candidato de duas instruções usado para replay independente:
+
+```json
+[["*",0,1,2],["*",2,0,3]]
+```
+
+Ele calcula `r2=6` e `r3=12`. O baseline e o candidato passaram tanto `elfcalc.validator.validate_program` quanto `elfcore.simulate`. O trecho abaixo foi executado nesta auditoria e reproduz a verificação de ambos:
+
+```python
+from elfcalc.puzzle import Puzzle
+from elfcalc.validator import validate_program
+from elfcore import simulate
+
+puzzle = Puzzle("toy_rederive", [2, 3], [6, 12], 1000, 48)
+baseline = [["+", 0, 0, 2], ["+", 2, 0, 3], ["*", 2, 1, 4]]
+candidate = [["*", 0, 1, 2], ["*", 2, 0, 3]]
+
+for program in (baseline, candidate):
+    assert validate_program(puzzle, program).ok
+    replay = simulate([2, 3], 1000, program, 48, [6, 12])
+    assert replay[0], replay
+```
+
+No diretório raiz do pacote, com as duas venvs de auditoria disponíveis, o comando de verificação é:
+
+```bash
+PYTHONPATH=sources/cakgwu-ElfCalculator:sources/zikuanqi-Santa-2026/scripts \
+  envs/cakgwu/bin/python < caminho-para-o-trecho-acima.py
+```
+
+O `results/synthetic-comparison.csv` reproduz os nove resultados de motores. O `results/synthetic/` contém formatos de entrada usados pelo Ross, Raunak e Zikuanqi; as fontes compiladas e os binários da auditoria também estão no pacote compactado. Configurações usadas: Cakgwu LNS `time_limit=0.2, seed=4, k_max=3`; Zik LNS `0.2 s, seed 4`; triwalk `--time .2 --seed 4 --cap 1 --T .2 --rb .6 --deep .1`; hyperwalk `--time .2 --seed 4 --cap 2 --T .2 --rb .85 --deep .3`; Ross CPU `0.2 s`, `SA_SEED=4` e `SA_DKO=1` para SA; Raunak LNS `0.2 s`; helper elimination sem limite de tempo adicional. Os valores de tempo são budgets de execução da fixture, não benchmarks de puzzles oficiais.
+
+## Código-fonte e arquivos brutos
+
+Os conteúdos originais dos cinco projetos continuam em `sources/`, com os ZIPs Kaggle brutos, arquivos extraídos e históricos Git completos dos repositórios Cakgwu e Zikuanqi. O ZIP geral é `/home/ubuntu/santa-2026-technical-audit.zip`. O arquivo [`source-files-manifest.csv`](source-files-manifest.csv), transcrito integralmente no fim deste adendo, lista caminho relativo, tamanho, SHA-256 e tipo de **cada arquivo bruto dos cinco projetos**.
+
+O manifesto cobre 172 arquivos, cerca de 25,3 MB de conteúdo textual e 28,4 MB no total, incluindo os arquivos de dataset compactados. Colar os códigos e dados brutos dentro deste documento o tornaria um arquivo de dezenas de megabytes. Por isso, este texto contém o inventário verificável, hashes, relatórios, resultados tabulares e logs; o pacote ZIP contém os arquivos de origem propriamente ditos. Os puzzles oficiais são a única fonte citada que não está incluída, pois o acesso retornou 401.
+
+## Manifesto integral dos arquivos brutos
+
+```
+project,relative_path,bytes,sha256,kind
+ross-proved,archive/dataset.zip,1528670,1976981da41824d4abdbfbf41172bc26dfdef1f13b589bbc2ccbb1391671c7de,binary/archive
+ross-proved,extracted/analysis.json,15968,2a6af96daca41d9862473e470435f2fe40e1f1d5caf17e3511b41bee34cb726a,text
+ross-proved,extracted/best_programs.csv,2067701,03e082d2f3c0331aec51e09c6f0b0798ff07954db1353c68dafd30f9d2ef6b8e,text
+ross-proved,extracted/families.json,27608,81fabcde6bd4a1255ee90ce090e14bf4040e00a808e7a7819ce6508a684f069a,text
+ross-proved,extracted/frontier_snapshot.csv,2067807,199e63b7a57401aac4cebde22f4dd44307cc0f92f59366cf3d44eb77c7612c6b,text
+ross-proved,extracted/gpu_mitm2.py,20363,20ec559974b67455c797b746af558886ef04a8febe3010886ee311142eff8417,text
+ross-proved,extracted/lns_gpu.py,8716,91746b7159dd0aff368ad55f31a2e1b92e663210142b6753dbf4e00060a97dc6,text
+ross-proved,extracted/previous_public.csv,2086508,b0a304d123df67814574fc043af99faf2631c0c93962c77dd9800dbac40dd1f2,text
+ross-proved,extracted/results.json,46597,7e8a628416792092b6983c584e32806bc1077d2e4572490bdbe818015a956906,text
+ross-proved,extracted/sa.cpp,40846,49ceb2ce292b0031dbdba4de9ddc1a2fbcc5d87c87046eb408a2c4c68b2b2661,text
+ross-proved,extracted/santa.hpp,13428,338e16b5b16f0709f41742ce36c68370f5f3d780e3ad64d6d7cbc665e0bd356b,text
+ross-proved,extracted/search.hpp,7018,9495207dcfe9bf5efe92dec68c2023ccf9fe80adf84ed47c239b2a39affdd677,text
+ross-proved,extracted/setwalk.cpp,18829,8c2c4f2f33f5291e1885bf2bf9144bd2a4d5e645d2f44a0cf35bc3b31137eea2,text
+ross-proved,extracted/summary_by_family.csv,274,d49298779085fa962dd8e4216e7408790fa6161c04c508143fbea93db7b9d2b1,text
+cakgwu-ElfCalculator,.csv,2108333,5477214801c7d1052bd55cc6d02733d7a0a11a75e8994b1d18754705f5f97f0d,text
+cakgwu-ElfCalculator,.gitignore,103,1ac58f0c2103917f9f0af837f81e50f8d2b1b09efcdfdc2a07c93f93666836ed,text
+cakgwu-ElfCalculator,.idea/.gitignore,176,0a5548b173aac0ef943bbb3af850d676f7b651ddedb9f8d7f06735bc2809b3db,text
+cakgwu-ElfCalculator,.idea/ElfCalculator.iml,560,a04eeecf1dc8fde565c3e9d8a163f2f3e564eff49ea1948b0ee1570b7d25c9d5,text
+cakgwu-ElfCalculator,.idea/inspectionProfiles/profiles_settings.xml,174,6172c5997eeb3cd19c9ca2b5b97d6e2983cdd1fa60b2460d7bbb74055edcaa46,text
+cakgwu-ElfCalculator,.idea/misc.xml,310,5553833d0f30045b2a2cccbc4deb2163021d2642a10a73c9d96cf6a6e7f2ea8f,text
+cakgwu-ElfCalculator,.idea/modules.xml,278,1d18d5fb1cf8083156bbb7eb06aa41a001f2baf3effff9278536bc6472711603,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Demo.xml,1058,a1a72230aa78cc76566205f18f7ab3a7c00aa3188afc98460391deabbf6b65d4,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Exact.xml,1067,6dd362b69c4dfefc20330efc56a0fa6a42f79bda542bceb796b63ab1db5a8fa7,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Export.xml,1037,cd41088b67b6bd51d0c357136619fdc90205ecb0ef428b92f47a64e9057a466e,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Focus.xml,1084,6edc73ae0cdeaa9472ce93b7a5265be2d6f7d335eecc3f6b18918f1814eeae20,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Gap.xml,1027,7c1bddf989f9f4f4536ba892824d2ad7299d797732babf7fbb4cc67a1cfeb1f3,text
+cakgwu-ElfCalculator,.idea/runConfigurations/LNS.xml,1057,a1a1785235e91696a7950300a6087652e980832ad83838a390ed1c89ed9daf4a,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Polish.xml,1042,e83f18274eab921c1a726fe4228abba3c6bf61be71914ae4e5c920c29d06ea13,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Recombine.xml,1083,414b67d07eac302aded8cad23feb4b622746655b2e9ad4c95052eae0766622cf,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Solve_All.xml,1048,9713d56db6dfce8bf5b569bdf45ea94969135883d066fedb430dc8bc6a494a3c,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Solve_Worst.xml,1068,68e39fe65713c97dad3c2cd5695f727952940ee52579e8eb06ab922510ffb67a,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Stats.xml,1024,1dffec48e576113ccf3f3aef4dfecf182155db00a734187d2d38844f7a7c13ac,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Swap.xml,1043,2963420dab2b3567da9ad757b3773740ad78db2ab54a2c5f1907c6d0cdcb9d75,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Swap3.xml,1039,9abc663347fee362da92b4af0f88df3574ec09a1591cac4723de9c5a12d739ec,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Tests.xml,1030,5c5a26a6f23577eb9bb5113e5264b1ff99a5afd06f85315834ad8092bb8cc402,text
+cakgwu-ElfCalculator,.idea/runConfigurations/Validate.xml,1041,8b250ebe65c0811cb572022b370564ad7ab18388c20b4b6885f6abded284b486,text
+cakgwu-ElfCalculator,.idea/vcs.xml,180,55768f1f84fb117f1d0fc383e180b5d0aa5e5e6584c8c4a2995c15b4237f0972,text
+cakgwu-ElfCalculator,README.md,36124,3b9c4a65e3c52823a622b14c87e7b5ee3670b028fd4fb05b13c951bdef58cc71,text
+cakgwu-ElfCalculator,elfcalc/__init__.py,104,9c08497be485f76722d1ffd834ad3a4846ace88f7f812486f54ba996f36e2ce4,text
+cakgwu-ElfCalculator,elfcalc/accel.py,26145,e8434e5fc94b2f28a18003a309685c453d848eef59dc673aefa5425d3822173a,text
+cakgwu-ElfCalculator,elfcalc/exact.py,6912,abea6db17c352bdabeb6365f103027070d8d9997d41548f4583904fdf73ffc11,text
+cakgwu-ElfCalculator,elfcalc/factor.py,3713,c9b1065ed79d94cb76f71c893b2267865ce294c9da3eec2ab826e43e112a81e0,text
+cakgwu-ElfCalculator,elfcalc/focus.py,3954,4a39f9953a10bfa888b920645e4bf667c5f93997d37a2e053015df7184d1a18b,text
+cakgwu-ElfCalculator,elfcalc/gapreport.py,5966,ac8db6a23db623d23473222feef6d8e3003719ef7435b34729fae437bb23269d,text
+cakgwu-ElfCalculator,elfcalc/generator.py,2384,f0a1cd1bde34f3fea30ec7a3c6cd58ab7d16737680e8704e8c59e4feccd0a6f5,text
+cakgwu-ElfCalculator,elfcalc/lns.py,11140,ab1015fbc9b821ee875ccffbc845c788ef36e5b790aedb0f8cd3cfa6bd46ad8d,text
+cakgwu-ElfCalculator,elfcalc/machine.py,9557,b17e4cb6d3f3e8d2c2e27ce54cb441f87ab13eb3d2e1cab9f1b85f5a111c627f,text
+cakgwu-ElfCalculator,elfcalc/optimize.py,5783,0b88c20fbf2137aa0d93e1a3fe074eed1e31ffe206e1d799fddbdde24f8cf576,text
+cakgwu-ElfCalculator,elfcalc/puzzle.py,4416,afab01c0fe9860013a55a1ba3c0fe9e6a9e853f0d21802a3a7b60ea1127b7325,text
+cakgwu-ElfCalculator,elfcalc/recombine.py,14129,392dae545756ed562b2210d7f6bb641df1064765d420485ea381cdbbb025742e,text
+cakgwu-ElfCalculator,elfcalc/rewrite.py,25501,2904281a6bbd68c7d7918957e904297581a8379e9bb549b6111486a5ea57e2b9,text
+cakgwu-ElfCalculator,elfcalc/solver.py,32810,30c394aff1de687c879e716428c746982920bed49ed6c8b5ca05cd8fa4786a8d,text
+cakgwu-ElfCalculator,elfcalc/spinner.py,6415,96259eb7d6450d287449884e03ee570580d19eb9a1992c008d278e9cfdf79ee2,text
+cakgwu-ElfCalculator,elfcalc/structure.py,4720,d74f6ace160bf861161f962433383053964c48b3c6cc987ce7184852caa67291,text
+cakgwu-ElfCalculator,elfcalc/submission.py,6599,3f3f50bb531336d1a4e119be23de2bc4aec8d0b0023cc0e3a529615bc9b8a160,text
+cakgwu-ElfCalculator,elfcalc/swap.py,6613,4e06be2b33891c8d22f1432ef6792cb81bfde70960c3e880589e749d88d42650,text
+cakgwu-ElfCalculator,elfcalc/validator.py,6166,0d5b29e41d0f891bb64550988d2bc3a2c5e0ef3349a5121bda8ba6c5c3e0155e,text
+cakgwu-ElfCalculator,main.py,54651,dd8fb7b436369c431a7b230e453e43163288821ff3ecd21a54de330df1a6aed8,text
+cakgwu-ElfCalculator,output/1.2 run.txt,55296,64ef0ad1a62e8612f5fd4c0f538bdaaf1c9693a44f46d4e80895db4ecfd05472,text
+cakgwu-ElfCalculator,output/1.2 worst 300.txt,13438,be7c6da8d86847186d89e1bf712085dfdd91e1cc06c0f0b26f8e2d33dadc76bb,text
+cakgwu-ElfCalculator,output/1.3 run.txt,23633,00003ea10e33a38e84b05f565952410c8ef58947fe3b24bdc1048721ae345959,text
+cakgwu-ElfCalculator,output/1.5 run.txt,108258,f666f078bc7725b98fe89c983ecae64e3cbe46a878807f5b2dc5cea16bf9da95,text
+cakgwu-ElfCalculator,pub_frontier.csv,2108333,5477214801c7d1052bd55cc6d02733d7a0a11a75e8994b1d18754705f5f97f0d,text
+cakgwu-ElfCalculator,pub_live_merge.csv,2108057,5d32cf216c9884f40a5e73c6cc3ccc53edb1763d869e336a3a5eaa2d41dd5d1b,text
+cakgwu-ElfCalculator,requirements.txt,252,fdcde437dc27a93859b988f4b3ba5c62a02b92f2fc06ef6583b38509d943cf1a,text
+cakgwu-ElfCalculator,tests/test_elfcalc.py,17830,6be28e1e45b473a93efaa2612100d2c9633f125ab9dca45b86351e99034ccc7d,text
+zikuanqi-Santa-2026,.gitattributes,136,a9f0174449c008ee98e96b95fb68c501a7d479e7b98fcbfd7a1af3eafec200c3,text
+zikuanqi-Santa-2026,.gitignore,483,2aca21512a459640d79084251e95b3c59bf242eda8dabbf02585e5c16e5db515,text
+zikuanqi-Santa-2026,LICENSE,11358,cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30,text
+zikuanqi-Santa-2026,NOTICE.md,3208,84aca14f43148c45b51d37cc6d0499fc8b01fd2ad1a5242a1babf91e0e36955a,text
+zikuanqi-Santa-2026,README.md,21821,09740f530bac88223e47a66a515ad76c00d80125a52d87ba8e20ee1cac6a1696,text
+zikuanqi-Santa-2026,docs/analysis.md,20410,172fe397dd0399d968d38a5af5da751b92d59a6bc82891bd40535a631ce3761b,text
+zikuanqi-Santa-2026,docs/analysis_en.md,5328,22026137d05b1ce0bc068e446644a0e19437ad3b2bf7899f01259c8cc2664aef,text
+zikuanqi-Santa-2026,docs/how_to_modify.md,14992,2bc374cfa06d413d6dd969778b2793ea2545b2bbf14d3a69ff635bc98f2b67be,text
+zikuanqi-Santa-2026,docs/how_to_modify_en.md,6533,b9abf04aa628139073e8e6336ebc255562c59f78b681552940709f6a8e81ac18,text
+zikuanqi-Santa-2026,kaggle_publish/dataset/README.md,3144,9254340983c254fc7fcb28d1b478ad5575034b60f008c4f1cfade883a142b0ab,text
+zikuanqi-Santa-2026,kaggle_publish/dataset/dataset-metadata.json,887,75901a6e9f182a76cd78bb129116edda331f2c1ab0cb5cee115eb6f6a0e42720,text
+zikuanqi-Santa-2026,kaggle_publish/dataset/submission.csv,1979077,b4eed8be3a5d4bc9aece52dfe9eef486ea5f519acdc6e3e030a07c32a9d2b843,text
+zikuanqi-Santa-2026,kaggle_publish/dataset/submission_info.json,645,21e81675e163aeffb096e148473a5307a236013b1a0b440c2d63b4eda3171a06,text
+zikuanqi-Santa-2026,kaggle_publish/kernel/kernel-metadata.json,502,6c388f5a6e89a5c049b8bb177c5d45e6e2ad96f9faa483fdf96badfb84362637,text
+zikuanqi-Santa-2026,kaggle_publish/kernel/santa-2026-latest-solution-123769-walkthrough.ipynb,18150,c45a3780a41be1dba8c95966bd5b6fdbdc53e85acfe922f8864aed8b80942a25,text
+zikuanqi-Santa-2026,requirements.txt,384,0560d29f176d3d8aebd24859798a8628981cf7baf618f40697f9c49d62870e0d,text
+zikuanqi-Santa-2026,scripts/analyze.py,2691,4517a48c003f932e25a9633d83d519d05a80cf8324d904deea1ae762e2f0f089,text
+zikuanqi-Santa-2026,scripts/base_case.py,1834,4e07e6f17d211b296499ade15bf05224750112c84129766835f1a7ae8ff2c809,text
+zikuanqi-Santa-2026,scripts/base_detect.py,2884,05e2e97fdb8757970bfd9a59fb391b4fbbd69011ebd3a13b888f01fb06beca9e,text
+zikuanqi-Santa-2026,scripts/base_lib.py,3459,0b5c367cf2e4e547cc321966c34827c9328f446d675685384ea7ac9d9b4aaca5,text
+zikuanqi-Santa-2026,scripts/base_set_search.py,5799,39967b4b6ffffef36638ab8b05e21e8d407c7974cb1672263637c564c530dc3c,text
+zikuanqi-Santa-2026,scripts/base_stats.py,1861,a5b853580a1ce10a20097cb03081604b1113b3cbf42bbce3a791720e8aed5fd0,text
+zikuanqi-Santa-2026,scripts/build_engines.py,1262,6196b4705b45b69f2f94ba7a298c03724889e69dddfbad58bc8cdab1a23978a8,text
+zikuanqi-Santa-2026,scripts/build_kaggle_notebook.py,18385,7fcb081c54edf2665091126727f329433112796a2f515f78a1a0b6b9880c56e6,text
+zikuanqi-Santa-2026,scripts/build_linux.sh,2366,590b7109f7ff738c8e046a350e720727f2689ced3ce14e313c385b8a29a031fc,text
+zikuanqi-Santa-2026,scripts/build_program.py,7315,d6da7962f381c0931f65a3ffb02d249c8166ec9a45d56cc5d35c74876aa3af18,text
+zikuanqi-Santa-2026,scripts/continuous_optimizer.py,10905,b237c237946d65f8791b823c7e1d6c9e933ce5d43195fca8d50180a135f5f728,text
+zikuanqi-Santa-2026,scripts/count_candidates.py,2931,23cf069df8acef77ff50dd262d24cc27e5c272942d4d45f262525f743b0e78a1,text
+zikuanqi-Santa-2026,scripts/count_helps.py,2841,8fbe235121d4933b66892e39faa368f910af3f1b9f96988a234bc1eebf7ade7c,text
+zikuanqi-Santa-2026,scripts/count_nontrivial.py,2821,34fd845e60b9c309f9e5fda2de684a5c4de0e535c349e7af8388692b52a9d55c,text
+zikuanqi-Santa-2026,scripts/cpsat_parallel.py,3800,c84a3e3ef251987f5940e470139d7be0c00fb7a4ee983d3bd34b082dff61fa72,text
+zikuanqi-Santa-2026,scripts/cpsat_sanity.py,1854,7454c9acfc709c5d3ff6394a16b1efd867106f2c85ea93510777594d027ed75b,text
+zikuanqi-Santa-2026,scripts/cpsat_search.py,9656,6eb2d4fa5fbd92a9f268bdb5b2231809fa09ccf07535ba2460e9c54f401ae00d,text
+zikuanqi-Santa-2026,scripts/cpsat_search2.py,8250,7e54a3c007049280b471b7d88d566a5dfd358c30f6b45613ceffc04feb514f09,text
+zikuanqi-Santa-2026,scripts/discover_datasets.py,3267,4f5f124bc1072b982e0c4af64d37c818ca55cd2f606915f99b2e3a0efbbb6811,text
+zikuanqi-Santa-2026,scripts/download_public.py,1411,e23947a8d0115e2105b96ea6a93f17facdcc60816ae7140ad9861900c9e1ffec,text
+zikuanqi-Santa-2026,scripts/dump_dag.py,1982,e9574314109c805a129c960d66d6fc8ad749ffdb5393be909df660b5d579da93,text
+zikuanqi-Santa-2026,scripts/elfcore.py,4360,fdf1c30854a58974dd4698b62c87b5061e492d32ef87e4f73cfd6fb0b420c319,text
+zikuanqi-Santa-2026,scripts/elffunctions.py,5681,9aed0457a091a1c5a5616efa5fff3094b81ed5b33fdbaa02f1557cc74103f707,text
+zikuanqi-Santa-2026,scripts/engine_driver.py,7269,116526d526f1e1c212db83ce25474d41064ff1190fccafe9cbd8127cb501a883,text
+zikuanqi-Santa-2026,scripts/engine_usage.py,516,7d1a9e7258559eb4790c75a151b2952483717d8a8991c0ddd5b3bf7d81cb1c42,text
+zikuanqi-Santa-2026,scripts/extract_engines.py,1046,30184500c76b261b87725cb4a0d917cbfbf967b32071e1c75cfe9a596192c6ee,text
+zikuanqi-Santa-2026,scripts/fetch_pages.py,817,23f1020ffcba1594bcf50073ed7dbb912b79a5e34b0577ca114f51f8c33ee250,text
+zikuanqi-Santa-2026,scripts/fetch_topics.py,2065,a40918f5856178b38cc135c47890b46065e2377ad6bc900b1743230d4ab27957,text
+zikuanqi-Santa-2026,scripts/finalize.py,3149,6ac95d19901543144d6f2451679e42eefed5da7067326bab2db9d575e9439140,text
+zikuanqi-Santa-2026,scripts/ipynb_to_text.py,761,06b8059636ea916f34e9e5e508ea89587d426ae4ede780c96961a9f29c157691,text
+zikuanqi-Santa-2026,scripts/kaggle_dataset_create_alt.py,1682,0f5d339df7b5955bd10ac3209e4869d582f17c37326686ba087da56a058636b8,text
+zikuanqi-Santa-2026,scripts/lns_driver.py,6550,ce3ed7ef45deb718fd2f017c659b326fdafa2cd6edbd6faaff4d878fb4fab701,text
+zikuanqi-Santa-2026,scripts/merge_public.py,5447,77314e0f0f32756d1523983b1dd386ad00d93c105596e1548f63a88e39665b5e,text
+zikuanqi-Santa-2026,scripts/oneadd_search.py,7283,17254e729f04c1c676098eb4f044f567712e3ffb914ced21d8935f43ffb738fb,text
+zikuanqi-Santa-2026,scripts/plateau_build.py,5137,5c84ed2948defa66f564f6744086ae05ee136ed9e0d9d3e01aec0466a982eca2,text
+zikuanqi-Santa-2026,scripts/practice_infer.py,1746,264c3caef3b88699eee54de2bc4925ec9312d12724b175daca0c98d4251d3bad,text
+zikuanqi-Santa-2026,scripts/priority_ids.py,2175,ac6f491d07b48f3fb63ce8c107f9be42bab315f703a4290db0a6618786d46c16,text
+zikuanqi-Santa-2026,scripts/probe_api.py,1335,6a227e7180d8f3babce704316fd5a4e09a8e128b1eaa77615adf11a798f0fe8d,text
+zikuanqi-Santa-2026,scripts/pull_kernels.py,2760,3e60b2be36e916ad306951b34259467735f44cf87b23768214ddbba0dfee7659,text
+zikuanqi-Santa-2026,scripts/recipe_analyze.py,2907,a6d515d3ccc5af09dca59ff69edd40aa7f9f5de9b476af24ef2d91d048edb37c,text
+zikuanqi-Santa-2026,scripts/refresh_only.py,2857,d1909f3de8966416dddb55aa6b258f3aac0463385c556d575d981812fe1e421c,text
+zikuanqi-Santa-2026,scripts/refresh_watch.py,4564,fcee3acab3cf271ae6457f63498b3cf00ae4be885dbc0c1c567e82ded3a1d712,text
+zikuanqi-Santa-2026,scripts/run_slowcool_campaign.ps1,731,9430f10af983d637b8e1439705c2bee9296bab6297d2d0f41cd477e9083f7e1c,text
+zikuanqi-Santa-2026,scripts/scan_redundancy.py,2406,4deb7a0fdd146246bcd19ed0e7434c789777b0a558aeb98d904e17338d00c6a4,text
+zikuanqi-Santa-2026,scripts/shortcut_scan.py,4433,83c1de8f3a4962bcf5d0dd0919e6857d09049cce9d4e2d89dc06e02f7946b98c,text
+zikuanqi-Santa-2026,scripts/show_small.py,1137,7ca9ce67a8b67faac4365a06a91721f6d59b2f31e65ddf88b0b63427e30ad98f,text
+zikuanqi-Santa-2026,scripts/show_topics.py,1505,b329b51b883e84c3d39d3120eec55ddae12d26f14bbf03df1bf4ccd677e31283,text
+zikuanqi-Santa-2026,scripts/slowcool_driver.py,9970,a7838eb65cea1a0d94e1aee07d0eb4dc19e6267b9cc964d499e2a9e8e061f8a1,text
+zikuanqi-Santa-2026,scripts/slowcool_scheduler.py,5837,f81ed579d3e54147e41d62bc816a2ebb1d988ad90d13d387e025ad988223b154,text
+zikuanqi-Santa-2026,scripts/structure.py,2704,b769c1203eead8acb7191f614e61864523dcb1795fa9ccced74b6a723e91ea3d,text
+zikuanqi-Santa-2026,scripts/submit_alt.py,2611,bb8bfaa9463da2ce7f5fe7bade0a38250c91ca4b03e65b9d745c9ee1fa8fda39,text
+zikuanqi-Santa-2026,scripts/submit_direct.py,1721,19a0329d87cbe366d9d16fa225ab03b4af2d6b427a3085dbc8b85057d9ae9366,text
+zikuanqi-Santa-2026,scripts/test_engine.py,2625,2a56752dee5e6ec4c5af0842a0b345a5a2bed25f00386af6165a2f2c294d2dab,text
+zikuanqi-Santa-2026,scripts/union_recombine.py,8466,978feaff6fee591eba8938afbedcc0e65a27ea40eadb8f4cfb24e16f98698624,text
+zikuanqi-Santa-2026,scripts/validate_submission.py,1915,25eb87584d1263e6afc1bd6f1a2491d4ce233fee17ce2c35cd2eb16a914bfd13,text
+zikuanqi-Santa-2026,submission.csv,1978285,a25824af6202e7a42f06963a18cbbcfe39fbdbaee3f52b933197cf0dbb7f23f7,text
+zikuanqi-Santa-2026,submissions.json,154,e9f751cbe1ac31dbfcafa29bdc3d7530c2d6659e3436dedc8efafc6f9738964f,text
+zikuanqi-Santa-2026,vendor/README.md,373,e079928ba963f68bfbc3fb2d6c3a9dfbfdad364d6b0f577e3f7827a1b46b5f58,text
+zikuanqi-Santa-2026,vendor/hyperwalk/hyperwalk.cpp,82684,c305934dcd3b72ca25cbac22875a396039ca3aa223a3930c6b3124b9f48b02b5,text
+zikuanqi-Santa-2026,vendor/hyperwalk/rb_wrs.cpp,47564,dfa0377a3d9aaf5d752f5ac5a882846e09044c9ae808ec89407ec1086edc668c,text
+zikuanqi-Santa-2026,vendor/lns/lns.cpp,17671,504828c17fc2cd96fb7557c5c639296bd155d132f874b9e775acc46e3a0afd70,text
+zikuanqi-Santa-2026,vendor/slow_cooling/LICENSE,11358,cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30,text
+zikuanqi-Santa-2026,vendor/slow_cooling/anneal.cfg,44,f5ea73431f57645ef60e070286617b2b10c982c6f813c652b8ecc48c629815a3,text
+zikuanqi-Santa-2026,vendor/slow_cooling/avx2.h,10647,7bbfbf88032cb9eb10d6f39d072c2fdabfee949ae6b21a1a92e21efb2745c1ec,text
+zikuanqi-Santa-2026,vendor/slow_cooling/clock_inc.h,841,b531a2180aac131ac08910fa56242bbcfff587a0812b57421eb72deaf62ec0d8,text
+zikuanqi-Santa-2026,vendor/slow_cooling/common.h,4750,1eaf2d4dd5ca106dc948b8f13cbfca96f39b995cc90af6f53881f81089776d3e,text
+zikuanqi-Santa-2026,vendor/slow_cooling/deep_inc.h,11984,f315fcc552e483e5af0460fc7e25ca87870b02ad72d19cfd3c3bf194071a162e,text
+zikuanqi-Santa-2026,vendor/slow_cooling/engine.h,36165,f7920dc6672675477b399cf472439cce0d12d212206ad628e9011259ff210da9,text
+zikuanqi-Santa-2026,vendor/slow_cooling/gc_inc.h,11534,70c142505ff03b7ad258f2db8e1a45de1008a6658afabaeb64db7465b362404a,text
+zikuanqi-Santa-2026,vendor/slow_cooling/gcg.cpp,16262,202e76b42b7c8a8547d5f59bd718092529d2e1850820600748bd8bef01223050,text
+zikuanqi-Santa-2026,vendor/slow_cooling/reheat.cfg,50,9e13a67821723a58a79e870b940437ca34790e7fa797545f6bfac51cf1473dd6,text
+zikuanqi-Santa-2026,vendor/slow_cooling/repair.h,5547,0c5d12a86c30537a1ec0d12ae0e40468d6709a014c1e7e3502863bc8cc2424d4,text
+zikuanqi-Santa-2026,vendor/slow_cooling/sched2.h,10380,aba5f87141d3ca825b863727c801a3644c8975018214a60f005ed87683a7061f,text
+zikuanqi-Santa-2026,vendor/slow_cooling/simd.h,12284,217ebaefb6fe4400cc049b3bac0b3f7dda1cefdda3299545942a0661b0b4ba3a,text
+zikuanqi-Santa-2026,vendor/slow_cooling/starts.csv,458101,4de3eb7b3644b456927c1afc291ce7c1846946ef8ce25abb17ad2c8555724566,text
+zikuanqi-Santa-2026,vendor/slow_cooling/walk.h,68837,f372ca456c405eeced4be891dac795b9ffdb5b74b432effdd23325c51cdb1156,text
+zikuanqi-Santa-2026,vendor/triwalk/triwalk.cpp,42391,e9d8ac4e95dfa35dfb87d61662ca927e81a0da5713dd78880eeb7f9b50781dc6,text
+raunak-solver,archive/dataset.zip,1119131,cc897b2969e650e3faddbff2a7b4a4a7e2e771660377efd0c7b328666dee7775,binary/archive
+raunak-solver,extracted/README.md,3457,5d2b10f736d9a0af4bfdb570a3511052dc27928104e814f6e5db1ae68cf0690d,text
+raunak-solver,extracted/elf_helper_elim.cpp,10117,90c757e4e9ae58ab18b3ea8c7113a705020a3855e8336344a9eb3fa98c61e724,text
+raunak-solver,extracted/elf_lns.cpp,22038,bd78fdc7cc336adddf73cfe75415fc1d0b3163d0c48d2ba8cf09de2fe02c6fd9,text
+raunak-solver,extracted/elf_solver.cpp,26403,1156dfefb7c9d04b88a71486a1ce1cdd334346e3fa7bfeb53d42bd2d1ee330cd,text
+raunak-solver,extracted/elf_solver_programs.csv,2712323,2c6e7602898dd2fc3a9629c338cc700aaa4962897e3efe22e95543de1c44a411,text
+raunak-solver,extracted/frontier_programs.csv,1979042,d0da74fa32cf6501e9df3a10fb26b4f3d50290c40c78f459423009b5210be8bf,text
+raunak-solver,extracted/program_lengths.csv,35250,d315f2b7184fadf5de0a5c12e091ea313eb6d8bb6f7cafd1be24725a965f0cc9,text
+raunak-solver,extracted/santa2026_elf_solver.py,36541,91482868651e1cfa65193b94dc9ac68bda3113b0518bc8192cfd55507a4393cf,text
+zhurunda-register-audit,archive/dataset.zip,484811,79fd60f49d069ef91a1ac95b063fc1bb1b1aabef5fb3c6c54b444aa33b653c8b,binary/archive
+zhurunda-register-audit,extracted/pinned_48_puzzles.csv,13021,47970ade7b7bbc99ce8a384b927bba99d0222dfad9e016cce40ea2fa09916965,text
+zhurunda-register-audit,extracted/register_wall_audit.csv,53151,0c4b2fa7c23dce281e6d02b8e55f58924b44c66dd4b91417c1ac213da554c6f8,text
+zhurunda-register-audit,extracted/submission.csv,1990333,e30d845480ae281d5aa431eda61c080df500b6da390ae62eb36cf1ae64ac4371,text
+```
